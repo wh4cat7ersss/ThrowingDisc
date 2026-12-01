@@ -1,0 +1,86 @@
+settings:
+  auto-discover-recipes: true
+  damage-on-return: true
+  durability-per-hit: 1
+  extra-flight-ticks-per-bounce: 7
+  max-total-flight-ticks: 240
+  shatter-decorated-pots: true
+  interact-redstone-blocks: true
+  display-scale: 1.3
+  wobble-degrees: 10.0
+  wobble-speed: 0.7
+
+sounds:
+  throw:
+    volume: 1.0
+    pitch: 1.2
+  ricochet:
+    volume: 1.0
+    pitch: 1.5
+  hit:
+    volume: 1.0
+    pitch: 1.0
+  return:
+    volume: 1.0
+    pitch: 1.3
+
+tiers:
+  copper_disc:
+    name: "Медный метательный диск"
+    custom-model-data: 1
+    thrown-damage: 5.0
+    melee-damage: 4.0
+    attack-speed: 1.6
+    durability: 190
+    max-bounces: 4
+    throw-speed: 1.10
+    outward-ticks: 24
+    cooldown-ticks: 10
+
+  iron_disc:
+    name: "Железный метательный диск"
+    custom-model-data: 1
+    thrown-damage: 6.0
+    melee-damage: 5.0
+    attack-speed: 1.6
+    durability: 250
+    max-bounces: 5
+    throw-speed: 1.12
+    outward-ticks: 25
+    cooldown-ticks: 10
+
+  golden_disc:
+    name: "Золотой метательный диск"
+    custom-model-data: 1
+    thrown-damage: 4.5
+    melee-damage: 3.5
+    attack-speed: 1.8
+    durability: 64
+    max-bounces: 6
+    throw-speed: 1.28
+    outward-ticks: 24
+    cooldown-ticks: 8
+
+  diamond_disc:
+    name: "Алмазный метательный диск"
+    custom-model-data: 1
+    thrown-damage: 7.0
+    melee-damage: 6.0
+    attack-speed: 1.6
+    durability: 1561
+    max-bounces: 6
+    throw-speed: 1.15
+    outward-ticks: 26
+    cooldown-ticks: 10
+
+  netherite_disc:
+    name: "Незеритовый метательный диск"
+    custom-model-data: 1
+    thrown-damage: 8.0
+    melee-damage: 7.0
+    attack-speed: 1.6
+    durability: 2031
+    max-bounces: 7
+    throw-speed: 1.20
+    outward-ticks: 28
+    cooldown-ticks: 10

@@ -1,0 +1,22 @@
+name: ThrowingDisc
+version: '${version}'
+main: dev.whersss.throwingdisc.ThrowingDiscPlugin
+api-version: '26.2'
+authors:
+  - WHersss
+description: Метательные диски для Paper 26.2
+
+commands:
+  throwingdisc:
+    description: Управление метательными дисками
+    aliases:
+      - tg
+      - tdisc
+      - disc
+    usage: /throwingdisc <give|show|reload>
+    permission: throwingdisc.admin
+
+permissions:
+  throwingdisc.admin:
+    description: Доступ к командам ThrowingDisc
+    default: op
