@@ -3,10 +3,9 @@ package dev.whersss.throwingdisc.recipe
 import dev.whersss.throwingdisc.ThrowingDiscPlugin
 import dev.whersss.throwingdisc.model.DiscTier
 import org.bukkit.Bukkit
+import org.bukkit.Material
 import org.bukkit.NamespacedKey
 import org.bukkit.entity.Player
-import org.bukkit.inventory.ItemType
-import org.bukkit.inventory.RecipeChoice
 import org.bukkit.inventory.ShapedRecipe
 import org.bukkit.inventory.SmithingTransformRecipe
 import org.bukkit.inventory.recipe.CraftingBookCategory
@@ -19,12 +18,13 @@ class DiscRecipeManager(private val plugin: ThrowingDiscPlugin) {
 
     fun registerAll() {
         unregisterAll()
+        val defaultLang = plugin.localeManager.defaultServerLang()
 
         for (tier in DiscTier.entries) {
             if (!tier.craftableInTable) continue
 
             val key = NamespacedKey(plugin, tier.id)
-            val result = plugin.itemManager.createDisc(tier)
+            val result = plugin.itemManager.createDisc(tier, defaultLang)
 
             val recipe = ShapedRecipe(key, result).apply {
                 shape(
@@ -43,15 +43,15 @@ class DiscRecipeManager(private val plugin: ThrowingDiscPlugin) {
         }
 
         netheriteSmithingKey = NamespacedKey(plugin, "netherite_disc_smithing")
-        val diamondDisc = plugin.itemManager.createDisc(DiscTier.DIAMOND)
-        val netheriteDisc = plugin.itemManager.createDisc(DiscTier.NETHERITE)
+        val diamondDisc = plugin.itemManager.createDisc(DiscTier.DIAMOND, defaultLang)
+        val netheriteDisc = plugin.itemManager.createDisc(DiscTier.NETHERITE, defaultLang)
 
         val smithingRecipe = SmithingTransformRecipe(
             netheriteSmithingKey,
             netheriteDisc,
-            RecipeChoice.itemType(ItemType.NETHERITE_UPGRADE_SMITHING_TEMPLATE),
-            RecipeChoice.ExactChoice(diamondDisc),
-            RecipeChoice.itemType(ItemType.NETHERITE_INGOT),
+            CompatChoices.material(Material.NETHERITE_UPGRADE_SMITHING_TEMPLATE),
+            CompatChoices.exact(diamondDisc),
+            CompatChoices.material(Material.NETHERITE_INGOT),
             false
         )
 

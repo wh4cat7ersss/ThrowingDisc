@@ -188,6 +188,7 @@ class ActiveDisc(
         return true
     }
 
+    @Suppress("DEPRECATION")
     private fun sweepEntities(world: World, from: Location, to: Location, owner: Player?): Boolean {
         val segment = to.toVector().subtract(from.toVector())
         val segLen = segment.length()
@@ -470,16 +471,18 @@ class ActiveDisc(
         if (!creativeThrow) {
             display.persistentDataContainer.set(
                 plugin.flightManager.serializedItemKey,
-                PersistentDataType.BYTE_ARRAY,
-                itemStack.serializeAsBytes()
+                PersistentDataType.STRING,
+                plugin.itemManager.serializeItem(itemStack)
             )
         }
     }
 
+    @Suppress("DEPRECATION")
     fun giveToPlayer(player: Player) {
         if (creativeThrow) return
 
-        plugin.itemManager.applyDiscMeta(itemStack, tier, stats, preserveDamageAndEnchants = true)
+        val lang = plugin.localeManager.resolveLang(player)
+        plugin.itemManager.applyDiscMeta(itemStack, tier, stats, lang, preserveDamageAndEnchants = true)
 
         val inv = player.inventory
         when {
@@ -501,12 +504,13 @@ class ActiveDisc(
 
     fun recoverOrDrop() {
         if (creativeThrow) return
-        plugin.itemManager.applyDiscMeta(itemStack, tier, stats, preserveDamageAndEnchants = true)
 
         val owner = Bukkit.getPlayer(ownerUuid)
         if (owner != null && owner.isOnline && !owner.isDead) {
             giveToPlayer(owner)
         } else {
+            val lang = plugin.localeManager.defaultServerLang()
+            plugin.itemManager.applyDiscMeta(itemStack, tier, stats, lang, preserveDamageAndEnchants = true)
             plugin.flightManager.queueOfflineReturn(ownerUuid, itemStack)
         }
     }

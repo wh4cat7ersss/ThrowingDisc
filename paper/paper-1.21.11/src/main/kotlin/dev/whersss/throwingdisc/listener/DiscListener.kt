@@ -3,8 +3,6 @@ package dev.whersss.throwingdisc.listener
 import dev.whersss.throwingdisc.ThrowingDiscPlugin
 import dev.whersss.throwingdisc.gui.DiscShowMenu
 import dev.whersss.throwingdisc.model.DiscTier
-import net.kyori.adventure.text.Component
-import org.bukkit.Bukkit
 import org.bukkit.Material
 import org.bukkit.Sound
 import org.bukkit.SoundCategory
@@ -42,7 +40,7 @@ import kotlin.math.min
 
 class DiscListener(private val plugin: ThrowingDiscPlugin) : Listener {
 
-    private val lastThrowTick = HashMap<UUID, Int>()
+    private val lastThrowTick = HashMap<UUID, Long>()
 
     private val damageEnchants = setOf(
         Enchantment.SHARPNESS,
@@ -77,7 +75,8 @@ class DiscListener(private val plugin: ThrowingDiscPlugin) : Listener {
         val tier = plugin.itemManager.getDiscTier(clickedItem) ?: return
         val player = event.whoClicked as? Player ?: return
 
-        val disc = plugin.itemManager.createDisc(tier)
+        val lang = plugin.localeManager.resolveLang(player)
+        val disc = plugin.itemManager.createDisc(tier, lang)
         player.inventory.addItem(disc).values.forEach {
             player.world.dropItemNaturally(player.location, it)
         }
@@ -120,11 +119,11 @@ class DiscListener(private val plugin: ThrowingDiscPlugin) : Listener {
         event.setUseItemInHand(Event.Result.DENY)
         event.isCancelled = true
 
-        val currentTick = Bukkit.getCurrentTick()
-        if (lastThrowTick[player.uniqueId] == currentTick) return
+        val nowTick = plugin.flightManager.currentTick
+        if (lastThrowTick[player.uniqueId] == nowTick) return
 
         if (plugin.flightManager.throwDisc(player, hand, item, tier)) {
-            lastThrowTick[player.uniqueId] = currentTick
+            lastThrowTick[player.uniqueId] = nowTick
         }
     }
 
@@ -136,13 +135,15 @@ class DiscListener(private val plugin: ThrowingDiscPlugin) : Listener {
         val mineral = inv.inputMineral
 
         val baseTier = plugin.itemManager.getDiscTier(base) ?: return
+        val viewer = event.view.player as? Player
+        val lang = plugin.localeManager.resolveLang(viewer)
 
         if (baseTier == DiscTier.DIAMOND &&
             template?.type == Material.NETHERITE_UPGRADE_SMITHING_TEMPLATE &&
             mineral?.type == Material.NETHERITE_INGOT &&
             base != null
         ) {
-            event.result = plugin.itemManager.upgradeDisc(base, DiscTier.NETHERITE)
+            event.result = plugin.itemManager.upgradeDisc(base, DiscTier.NETHERITE, lang)
         } else {
             event.result = null
         }
@@ -150,6 +151,17 @@ class DiscListener(private val plugin: ThrowingDiscPlugin) : Listener {
 
     @EventHandler
     fun onPrepareItemCraft(event: PrepareItemCraftEvent) {
+        val viewer = event.view.player as? Player
+        val lang = plugin.localeManager.resolveLang(viewer)
+
+        val currentResult = event.inventory.result
+        val craftedTier = plugin.itemManager.getDiscTier(currentResult)
+        if (craftedTier != null && currentResult != null) {
+            val localized = currentResult.clone()
+            plugin.itemManager.applyDiscMeta(localized, craftedTier, lang = lang, preserveDamageAndEnchants = true)
+            event.inventory.result = localized
+        }
+
         val items = event.inventory.matrix.filterNotNull().filter { !it.type.isAir }
         if (items.none { plugin.itemManager.isThrowingDisc(it) }) return
 
@@ -163,7 +175,7 @@ class DiscListener(private val plugin: ThrowingDiscPlugin) : Listener {
                 val rem2 = maxDur - ((items[1].itemMeta as? Damageable)?.damage ?: 0)
                 val combined = min(maxDur, rem1 + rem2 + (maxDur * 5 / 100))
 
-                val repaired = plugin.itemManager.createDisc(t1)
+                val repaired = plugin.itemManager.createDisc(t1, lang)
                 val meta = repaired.itemMeta
                 if (meta is Damageable) {
                     meta.damage = (maxDur - combined).coerceAtLeast(0)
@@ -194,11 +206,14 @@ class DiscListener(private val plugin: ThrowingDiscPlugin) : Listener {
         val targetTier = t1 ?: t2 ?: return
         val currentResult = event.result ?: return
         if (!currentResult.type.isAir) {
-            plugin.itemManager.applyDiscMeta(currentResult, targetTier, preserveDamageAndEnchants = true)
+            val viewer = event.view.player as? Player
+            val lang = plugin.localeManager.resolveLang(viewer)
+            plugin.itemManager.applyDiscMeta(currentResult, targetTier, lang = lang, preserveDamageAndEnchants = true)
             event.result = currentResult
         }
     }
 
+    @Suppress("DEPRECATION")
     @EventHandler
     fun onPrepareAnvil(event: PrepareAnvilEvent) {
         val inv = event.inventory
@@ -216,22 +231,24 @@ class DiscListener(private val plugin: ThrowingDiscPlugin) : Listener {
 
         if (firstTier == null) return
 
+        val viewer = event.view.player as? Player
+        val lang = plugin.localeManager.resolveLang(viewer)
         val stats = firstTier.loadStats(plugin.config)
         val renameText = event.view.renameText
 
         if (second == null || second.type.isAir) {
             val result = first.clone()
             val meta = result.itemMeta ?: return
-            applyAnvilRename(meta, renameText, stats.displayName)
+            applyAnvilRename(meta, renameText, stats)
             val baseCost = (meta as? Repairable)?.repairCost ?: 0
             if (meta is Repairable) {
                 meta.repairCost = baseCost * 2 + 1
             }
             result.itemMeta = meta
-            plugin.itemManager.applyDiscMeta(result, firstTier, stats, preserveDamageAndEnchants = true)
+            plugin.itemManager.applyDiscMeta(result, firstTier, stats, lang, preserveDamageAndEnchants = true)
 
-            val oldCustom = first.itemMeta?.customName()
-            val newCustom = result.itemMeta?.customName()
+            val oldCustom = if (first.itemMeta?.hasDisplayName() == true) first.itemMeta?.displayName else null
+            val newCustom = if (result.itemMeta?.hasDisplayName() == true) result.itemMeta?.displayName else null
             if (oldCustom == newCustom) {
                 event.result = null
                 return
@@ -266,7 +283,7 @@ class DiscListener(private val plugin: ThrowingDiscPlugin) : Listener {
             val meta = result.itemMeta as Damageable
             meta.damage = damageLeft
             var cost = usedUnits
-            if (applyAnvilRename(meta, renameText, stats.displayName)) {
+            if (applyAnvilRename(meta, renameText, stats)) {
                 cost += 1
             }
             val priorPenalty = (meta as? Repairable)?.repairCost ?: 0
@@ -274,7 +291,7 @@ class DiscListener(private val plugin: ThrowingDiscPlugin) : Listener {
                 meta.repairCost = priorPenalty * 2 + 1
             }
             result.itemMeta = meta
-            plugin.itemManager.applyDiscMeta(result, firstTier, stats, preserveDamageAndEnchants = true)
+            plugin.itemManager.applyDiscMeta(result, firstTier, stats, lang, preserveDamageAndEnchants = true)
 
             event.view.repairItemCountCost = usedUnits
             event.view.repairCost = (priorPenalty + cost).coerceAtLeast(1)
@@ -303,7 +320,7 @@ class DiscListener(private val plugin: ThrowingDiscPlugin) : Listener {
             }
 
             addedCost += mergeEnchantsOntoDisc(meta, second.enchantments)
-            if (applyAnvilRename(meta, renameText, stats.displayName)) {
+            if (applyAnvilRename(meta, renameText, stats)) {
                 addedCost += 1
             }
 
@@ -319,7 +336,7 @@ class DiscListener(private val plugin: ThrowingDiscPlugin) : Listener {
                 meta.repairCost = prior * 2 + 1
             }
             result.itemMeta = meta
-            plugin.itemManager.applyDiscMeta(result, firstTier, stats, preserveDamageAndEnchants = true)
+            plugin.itemManager.applyDiscMeta(result, firstTier, stats, lang, preserveDamageAndEnchants = true)
 
             event.view.repairCost = (p1 + p2 + addedCost).coerceAtLeast(1)
             event.result = result
@@ -335,7 +352,7 @@ class DiscListener(private val plugin: ThrowingDiscPlugin) : Listener {
             val meta = result.itemMeta ?: return
             var addedCost = mergeEnchantsOntoDisc(meta, stored)
 
-            if (applyAnvilRename(meta, renameText, stats.displayName)) {
+            if (applyAnvilRename(meta, renameText, stats)) {
                 addedCost += 1
             }
 
@@ -351,7 +368,7 @@ class DiscListener(private val plugin: ThrowingDiscPlugin) : Listener {
                 meta.repairCost = prior * 2 + 1
             }
             result.itemMeta = meta
-            plugin.itemManager.applyDiscMeta(result, firstTier, stats, preserveDamageAndEnchants = true)
+            plugin.itemManager.applyDiscMeta(result, firstTier, stats, lang, preserveDamageAndEnchants = true)
 
             event.view.repairCost = (p1 + p2 + addedCost).coerceAtLeast(1)
             event.result = result
@@ -386,16 +403,17 @@ class DiscListener(private val plugin: ThrowingDiscPlugin) : Listener {
         return cost
     }
 
-    private fun applyAnvilRename(meta: ItemMeta, renameText: String?, defaultDisplayName: String): Boolean {
+    @Suppress("DEPRECATION")
+    private fun applyAnvilRename(meta: ItemMeta, renameText: String?, stats: DiscTier.Stats): Boolean {
         val trimmed = renameText?.trim() ?: ""
-        return if (trimmed.isEmpty() || trimmed == defaultDisplayName) {
-            val hadCustom = meta.hasCustomName()
-            meta.customName(null)
+        return if (trimmed.isEmpty() || trimmed == stats.nameEn || trimmed == stats.nameRu) {
+            val hadCustom = meta.hasDisplayName()
+            meta.setDisplayName(null)
             hadCustom
         } else {
-            val newComp = Component.text(trimmed)
-            val changed = meta.customName() != newComp
-            meta.customName(newComp)
+            val old = if (meta.hasDisplayName()) meta.displayName else null
+            val changed = old != trimmed
+            meta.setDisplayName(trimmed)
             changed
         }
     }

@@ -3,8 +3,6 @@ package dev.whersss.throwingdisc.command
 import dev.whersss.throwingdisc.ThrowingDiscPlugin
 import dev.whersss.throwingdisc.gui.DiscShowMenu
 import dev.whersss.throwingdisc.model.DiscTier
-import net.kyori.adventure.text.Component
-import net.kyori.adventure.text.format.NamedTextColor
 import org.bukkit.Bukkit
 import org.bukkit.command.Command
 import org.bukkit.command.CommandExecutor
@@ -19,8 +17,9 @@ class DiscCommand(private val plugin: ThrowingDiscPlugin) : CommandExecutor, Tab
     private val selectors = listOf("@s", "@p", "@a", "@r", "@e")
 
     override fun onCommand(sender: CommandSender, command: Command, label: String, args: Array<out String>): Boolean {
+        val lang = plugin.localeManager.resolveLang(sender)
         if (!sender.hasPermission("throwingdisc.admin")) {
-            sender.sendMessage(Component.text("У вас нет прав для выполнения этой команды.", NamedTextColor.RED))
+            sender.sendMessage(plugin.localeManager.noPermission(lang))
             return true
         }
 
@@ -34,14 +33,15 @@ class DiscCommand(private val plugin: ThrowingDiscPlugin) : CommandExecutor, Tab
             "show" -> {
                 val player = sender as? Player
                 if (player == null) {
-                    sender.sendMessage(Component.text("Команда доступна только игрокам.", NamedTextColor.RED))
+                    sender.sendMessage(plugin.localeManager.playersOnly(lang))
                     return true
                 }
                 DiscShowMenu.open(plugin, player)
             }
             "reload" -> {
                 plugin.reloadPluginConfig()
-                sender.sendMessage(Component.text("Конфигурация ThrowingDisc перезагружена.", NamedTextColor.GREEN))
+                val refreshedLang = plugin.localeManager.resolveLang(sender)
+                sender.sendMessage(plugin.localeManager.reloaded(refreshedLang))
             }
             else -> sendHelp(sender, label)
         }
@@ -49,13 +49,9 @@ class DiscCommand(private val plugin: ThrowingDiscPlugin) : CommandExecutor, Tab
     }
 
     private fun handleGive(sender: CommandSender, label: String, args: Array<out String>) {
+        val senderLang = plugin.localeManager.resolveLang(sender)
         if (args.size < 2) {
-            sender.sendMessage(
-                Component.text(
-                    "Использование: /$label give <copper_disc|iron_disc|golden_disc|diamond_disc|netherite_disc> [@s/@p/@a/@e/ник]",
-                    NamedTextColor.YELLOW
-                )
-            )
+            sender.sendMessage(plugin.localeManager.giveUsage(senderLang, label))
             return
         }
 
@@ -70,18 +66,13 @@ class DiscCommand(private val plugin: ThrowingDiscPlugin) : CommandExecutor, Tab
             targetArg = args[1]
             discArg = args[2]
         } else {
-            sender.sendMessage(
-                Component.text(
-                    "Неизвестный диск '${args[1]}'. Доступно: copper_disc, iron_disc, golden_disc, diamond_disc, netherite_disc",
-                    NamedTextColor.RED
-                )
-            )
+            sender.sendMessage(plugin.localeManager.unknownDisc(senderLang, args[1]))
             return
         }
 
         val targets = resolveTargets(sender, targetArg)
         if (targets.isEmpty()) {
-            sender.sendMessage(Component.text("Цель не найдена.", NamedTextColor.RED))
+            sender.sendMessage(plugin.localeManager.targetNotFound(senderLang))
             return
         }
 
@@ -94,8 +85,9 @@ class DiscCommand(private val plugin: ThrowingDiscPlugin) : CommandExecutor, Tab
         var recipientsCount = 0
         for (entity in targets) {
             if (entity is Player) {
+                val targetLang = plugin.localeManager.resolveLang(entity)
                 for (tier in tiersToGive) {
-                    val disc = plugin.itemManager.createDisc(tier)
+                    val disc = plugin.itemManager.createDisc(tier, targetLang)
                     entity.inventory.addItem(disc).values.forEach {
                         entity.world.dropItemNaturally(entity.location, it)
                     }
@@ -104,22 +96,22 @@ class DiscCommand(private val plugin: ThrowingDiscPlugin) : CommandExecutor, Tab
                 recipientsCount++
             } else if (entity is LivingEntity) {
                 val firstTier = tiersToGive.firstOrNull() ?: continue
-                entity.equipment?.setItemInMainHand(plugin.itemManager.createDisc(firstTier))
+                entity.equipment?.setItemInMainHand(plugin.itemManager.createDisc(firstTier, senderLang))
                 recipientsCount++
             }
         }
 
         if (recipientsCount == 0) {
-            sender.sendMessage(Component.text("Подходящие получатели не найдены.", NamedTextColor.RED))
+            sender.sendMessage(plugin.localeManager.noValidRecipients(senderLang))
             return
         }
 
         val discTitle = if (tiersToGive.size == 1) {
-            tiersToGive[0].loadStats(plugin.config).displayName
+            tiersToGive[0].loadStats(plugin.config).displayName(senderLang)
         } else {
-            "все метательные диски"
+            plugin.localeManager.allDiscsLabel(senderLang)
         }
-        sender.sendMessage(Component.text("Выдано «$discTitle» ($recipientsCount шт.).", NamedTextColor.GREEN))
+        sender.sendMessage(plugin.localeManager.givenSuccess(senderLang, discTitle, recipientsCount))
     }
 
     private fun resolveTargets(sender: CommandSender, targetArg: String?): List<Entity> {
@@ -138,9 +130,8 @@ class DiscCommand(private val plugin: ThrowingDiscPlugin) : CommandExecutor, Tab
     }
 
     private fun sendHelp(sender: CommandSender, label: String) {
-        sender.sendMessage(Component.text("/$label give <вид_диска> [@s/@p/@a/@e/ник]", NamedTextColor.YELLOW))
-        sender.sendMessage(Component.text("/$label show", NamedTextColor.YELLOW))
-        sender.sendMessage(Component.text("/$label reload", NamedTextColor.YELLOW))
+        val lang = plugin.localeManager.resolveLang(sender)
+        plugin.localeManager.helpLines(lang, label).forEach(sender::sendMessage)
     }
 
     override fun onTabComplete(

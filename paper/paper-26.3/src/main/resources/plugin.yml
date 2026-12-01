@@ -4,11 +4,11 @@ main: dev.whersss.throwingdisc.ThrowingDiscPlugin
 api-version: '26.3'
 authors:
   - WHersss
-description: Метательные диски для Paper 26.3
+description: Throwing Disc weapon plugin for Purpur, Paper, Spigot, and Bukkit
 
 commands:
   throwingdisc:
-    description: Управление метательными дисками
+    description: Manage Throwing Discs
     aliases:
       - tg
       - tdisc
@@ -18,5 +18,5 @@ commands:
 
 permissions:
   throwingdisc.admin:
-    description: Доступ к командам ThrowingDisc
+    description: Access to ThrowingDisc administrative commands
     default: op

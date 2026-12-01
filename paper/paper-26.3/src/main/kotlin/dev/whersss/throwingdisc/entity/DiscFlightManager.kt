@@ -14,20 +14,22 @@ import org.bukkit.inventory.ItemStack
 import org.bukkit.persistence.PersistentDataType
 import org.bukkit.scheduler.BukkitTask
 import java.io.File
-import java.util.Base64
 import java.util.UUID
 
 class DiscFlightManager(private val plugin: ThrowingDiscPlugin) {
 
     val activeDiscMarkerKey = NamespacedKey(plugin, "active_disc")
     val ownerUuidKey = NamespacedKey(plugin, "disc_owner")
-    val serializedItemKey = NamespacedKey(plugin, "disc_item_bytes")
+    val serializedItemKey = NamespacedKey(plugin, "disc_item_yaml")
+
+    var currentTick: Long = 0L
+        private set
 
     private val activeDiscs = mutableListOf<ActiveDisc>()
     private var tickTask: BukkitTask? = null
 
     private val pendingFile = File(plugin.dataFolder, "pending-returns.yml")
-    private val pendingReturns = HashMap<UUID, MutableList<ByteArray>>()
+    private val pendingReturns = HashMap<UUID, MutableList<String>>()
 
     fun start() {
         loadPendingReturns()
@@ -39,6 +41,7 @@ class DiscFlightManager(private val plugin: ThrowingDiscPlugin) {
         }
 
         tickTask = Bukkit.getScheduler().runTaskTimer(plugin, Runnable {
+            currentTick++
             if (activeDiscs.isEmpty()) return@Runnable
             val iterator = activeDiscs.iterator()
             while (iterator.hasNext()) {
@@ -66,9 +69,10 @@ class DiscFlightManager(private val plugin: ThrowingDiscPlugin) {
         if (player.hasCooldown(stackInHand.type)) return false
 
         val stats = tier.loadStats(plugin.config)
+        val lang = plugin.localeManager.resolveLang(player)
         val creative = player.gameMode == GameMode.CREATIVE
-        val thrownStack = stackInHand.asOne()
-        plugin.itemManager.applyDiscMeta(thrownStack, tier, stats, preserveDamageAndEnchants = true)
+        val thrownStack = stackInHand.clone().apply { amount = 1 }
+        plugin.itemManager.applyDiscMeta(thrownStack, tier, stats, lang, preserveDamageAndEnchants = true)
 
         val hotbarSlot = player.inventory.heldItemSlot
 
@@ -111,7 +115,7 @@ class DiscFlightManager(private val plugin: ThrowingDiscPlugin) {
             pdc.set(activeDiscMarkerKey, PersistentDataType.BYTE, 1.toByte())
             pdc.set(ownerUuidKey, PersistentDataType.STRING, player.uniqueId.toString())
             if (!creative) {
-                pdc.set(serializedItemKey, PersistentDataType.BYTE_ARRAY, thrownStack.serializeAsBytes())
+                pdc.set(serializedItemKey, PersistentDataType.STRING, plugin.itemManager.serializeItem(thrownStack))
             }
         }
 
@@ -150,12 +154,13 @@ class DiscFlightManager(private val plugin: ThrowingDiscPlugin) {
 
     fun collectOnDeath(player: Player): List<ItemStack> {
         val recovered = mutableListOf<ItemStack>()
+        val lang = plugin.localeManager.resolveLang(player)
         val iterator = activeDiscs.iterator()
         while (iterator.hasNext()) {
             val disc = iterator.next()
             if (disc.ownerUuid == player.uniqueId) {
                 if (!disc.creativeThrow) {
-                    plugin.itemManager.applyDiscMeta(disc.itemStack, disc.tier, disc.stats, preserveDamageAndEnchants = true)
+                    plugin.itemManager.applyDiscMeta(disc.itemStack, disc.tier, disc.stats, lang, preserveDamageAndEnchants = true)
                     recovered.add(disc.itemStack)
                 }
                 disc.cleanupDisplay()
@@ -173,14 +178,19 @@ class DiscFlightManager(private val plugin: ThrowingDiscPlugin) {
         if (!pdc.has(activeDiscMarkerKey, PersistentDataType.BYTE)) return
 
         val ownerStr = pdc.get(ownerUuidKey, PersistentDataType.STRING)
-        val itemBytes = pdc.get(serializedItemKey, PersistentDataType.BYTE_ARRAY)
+        val itemYaml = pdc.get(serializedItemKey, PersistentDataType.STRING)
         entity.remove()
 
-        if (ownerStr != null && itemBytes != null) {
+        if (ownerStr != null && itemYaml != null) {
             val ownerUuid = runCatching { UUID.fromString(ownerStr) }.getOrNull() ?: return
-            val stack = runCatching { ItemStack.deserializeBytes(itemBytes) }.getOrNull() ?: return
+            val stack = plugin.itemManager.deserializeItem(itemYaml) ?: return
             val online = Bukkit.getPlayer(ownerUuid)
             if (online != null && online.isOnline && !online.isDead) {
+                val tier = plugin.itemManager.getDiscTier(stack)
+                if (tier != null) {
+                    val lang = plugin.localeManager.resolveLang(online)
+                    plugin.itemManager.applyDiscMeta(stack, tier, lang = lang, preserveDamageAndEnchants = true)
+                }
                 val leftovers = online.inventory.addItem(stack)
                 leftovers.values.forEach { online.world.dropItemNaturally(online.location, it) }
             } else {
@@ -190,17 +200,19 @@ class DiscFlightManager(private val plugin: ThrowingDiscPlugin) {
     }
 
     fun queueOfflineReturn(ownerUuid: UUID, stack: ItemStack) {
-        pendingReturns.getOrPut(ownerUuid) { mutableListOf() }.add(stack.serializeAsBytes())
+        pendingReturns.getOrPut(ownerUuid) { mutableListOf() }.add(plugin.itemManager.serializeItem(stack))
         savePendingReturns()
     }
 
+    @Suppress("DEPRECATION")
     fun deliverOfflineReturns(player: Player) {
         val list = pendingReturns.remove(player.uniqueId) ?: return
-        for (bytes in list) {
-            val stack = runCatching { ItemStack.deserializeBytes(bytes) }.getOrNull() ?: continue
+        val lang = plugin.localeManager.resolveLang(player)
+        for (yamlStr in list) {
+            val stack = plugin.itemManager.deserializeItem(yamlStr) ?: continue
             val tier = plugin.itemManager.getDiscTier(stack)
             if (tier != null) {
-                plugin.itemManager.applyDiscMeta(stack, tier, preserveDamageAndEnchants = true)
+                plugin.itemManager.applyDiscMeta(stack, tier, lang = lang, preserveDamageAndEnchants = true)
             }
             val leftovers = player.inventory.addItem(stack)
             for (drop in leftovers.values) {
@@ -217,12 +229,9 @@ class DiscFlightManager(private val plugin: ThrowingDiscPlugin) {
         val yaml = YamlConfiguration.loadConfiguration(pendingFile)
         for (key in yaml.getKeys(false)) {
             val uuid = runCatching { UUID.fromString(key) }.getOrNull() ?: continue
-            val encodedList = yaml.getStringList(key)
-            val decoded = encodedList.mapNotNull { b64 ->
-                runCatching { Base64.getDecoder().decode(b64) }.getOrNull()
-            }.toMutableList()
-            if (decoded.isNotEmpty()) {
-                pendingReturns[uuid] = decoded
+            val entries = yaml.getStringList(key).toMutableList()
+            if (entries.isNotEmpty()) {
+                pendingReturns[uuid] = entries
             }
         }
     }
@@ -235,7 +244,7 @@ class DiscFlightManager(private val plugin: ThrowingDiscPlugin) {
         plugin.dataFolder.mkdirs()
         val yaml = YamlConfiguration()
         for ((uuid, list) in pendingReturns) {
-            yaml.set(uuid.toString(), list.map { Base64.getEncoder().encodeToString(it) })
+            yaml.set(uuid.toString(), list)
         }
         runCatching { yaml.save(pendingFile) }
     }

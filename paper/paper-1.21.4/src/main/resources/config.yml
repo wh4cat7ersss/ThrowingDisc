@@ -1,4 +1,5 @@
 settings:
+  language: auto
   auto-discover-recipes: true
   damage-on-return: true
   durability-per-hit: 1
@@ -26,7 +27,8 @@ sounds:
 
 tiers:
   copper_disc:
-    name: "Медный метательный диск"
+    name-en: "Copper Throwing Disc"
+    name-ru: "Медный метательный диск"
     custom-model-data: 1
     thrown-damage: 5.0
     melee-damage: 4.0
@@ -38,7 +40,8 @@ tiers:
     cooldown-ticks: 10
 
   iron_disc:
-    name: "Железный метательный диск"
+    name-en: "Iron Throwing Disc"
+    name-ru: "Железный метательный диск"
     custom-model-data: 1
     thrown-damage: 6.0
     melee-damage: 5.0
@@ -50,7 +53,8 @@ tiers:
     cooldown-ticks: 10
 
   golden_disc:
-    name: "Золотой метательный диск"
+    name-en: "Golden Throwing Disc"
+    name-ru: "Золотой метательный диск"
     custom-model-data: 1
     thrown-damage: 4.5
     melee-damage: 3.5
@@ -62,7 +66,8 @@ tiers:
     cooldown-ticks: 8
 
   diamond_disc:
-    name: "Алмазный метательный диск"
+    name-en: "Diamond Throwing Disc"
+    name-ru: "Алмазный метательный диск"
     custom-model-data: 1
     thrown-damage: 7.0
     melee-damage: 6.0
@@ -74,7 +79,8 @@ tiers:
     cooldown-ticks: 10
 
   netherite_disc:
-    name: "Незеритовый метательный диск"
+    name-en: "Netherite Throwing Disc"
+    name-ru: "Незеритовый метательный диск"
     custom-model-data: 1
     thrown-damage: 8.0
     melee-damage: 7.0

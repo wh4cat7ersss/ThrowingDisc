@@ -1,5 +1,6 @@
 package dev.whersss.throwingdisc.model
 
+import dev.whersss.throwingdisc.locale.Lang
 import org.bukkit.Material
 import org.bukkit.configuration.file.FileConfiguration
 import org.bukkit.inventory.ItemRarity
@@ -9,7 +10,8 @@ enum class DiscTier(
     val shortAlias: String,
     val hoeMaterial: Material,
     val craftIngredient: Material,
-    val defaultName: String,
+    val defaultNameEn: String,
+    val defaultNameRu: String,
     val defaultCmd: Int,
     val defaultThrownDamage: Double,
     val defaultMeleeDamage: Double,
@@ -28,7 +30,8 @@ enum class DiscTier(
         shortAlias = "copper",
         hoeMaterial = Material.COPPER_HOE,
         craftIngredient = Material.COPPER_INGOT,
-        defaultName = "Медный метательный диск",
+        defaultNameEn = "Copper Throwing Disc",
+        defaultNameRu = "Медный метательный диск",
         defaultCmd = 1,
         defaultThrownDamage = 5.0,
         defaultMeleeDamage = 4.0,
@@ -44,7 +47,8 @@ enum class DiscTier(
         shortAlias = "iron",
         hoeMaterial = Material.IRON_HOE,
         craftIngredient = Material.IRON_INGOT,
-        defaultName = "Железный метательный диск",
+        defaultNameEn = "Iron Throwing Disc",
+        defaultNameRu = "Железный метательный диск",
         defaultCmd = 1,
         defaultThrownDamage = 6.0,
         defaultMeleeDamage = 5.0,
@@ -60,7 +64,8 @@ enum class DiscTier(
         shortAlias = "golden",
         hoeMaterial = Material.GOLDEN_HOE,
         craftIngredient = Material.GOLD_INGOT,
-        defaultName = "Золотой метательный диск",
+        defaultNameEn = "Golden Throwing Disc",
+        defaultNameRu = "Золотой метательный диск",
         defaultCmd = 1,
         defaultThrownDamage = 4.5,
         defaultMeleeDamage = 3.5,
@@ -76,7 +81,8 @@ enum class DiscTier(
         shortAlias = "diamond",
         hoeMaterial = Material.DIAMOND_HOE,
         craftIngredient = Material.DIAMOND,
-        defaultName = "Алмазный метательный диск",
+        defaultNameEn = "Diamond Throwing Disc",
+        defaultNameRu = "Алмазный метательный диск",
         defaultCmd = 1,
         defaultThrownDamage = 7.0,
         defaultMeleeDamage = 6.0,
@@ -92,7 +98,8 @@ enum class DiscTier(
         shortAlias = "netherite",
         hoeMaterial = Material.NETHERITE_HOE,
         craftIngredient = Material.NETHERITE_INGOT,
-        defaultName = "Незеритовый метательный диск",
+        defaultNameEn = "Netherite Throwing Disc",
+        defaultNameRu = "Незеритовый метательный диск",
         defaultCmd = 1,
         defaultThrownDamage = 8.0,
         defaultMeleeDamage = 7.0,
@@ -107,7 +114,8 @@ enum class DiscTier(
     );
 
     data class Stats(
-        val displayName: String,
+        val nameEn: String,
+        val nameRu: String,
         val customModelData: Int,
         val thrownDamage: Double,
         val meleeDamage: Double,
@@ -117,12 +125,18 @@ enum class DiscTier(
         val throwSpeed: Double,
         val outwardTicks: Int,
         val cooldownTicks: Int
-    )
+    ) {
+        fun displayName(lang: Lang): String = when (lang) {
+            Lang.RU -> nameRu
+            Lang.EN -> nameEn
+        }
+    }
 
     fun loadStats(config: FileConfiguration): Stats {
         val path = "tiers.$id"
         return Stats(
-            displayName = config.getString("$path.name", defaultName) ?: defaultName,
+            nameEn = config.getString("$path.name-en", defaultNameEn) ?: defaultNameEn,
+            nameRu = config.getString("$path.name-ru", defaultNameRu) ?: defaultNameRu,
             customModelData = config.getInt("$path.custom-model-data", defaultCmd),
             thrownDamage = config.getDouble("$path.thrown-damage", defaultThrownDamage),
             meleeDamage = config.getDouble("$path.melee-damage", defaultMeleeDamage),

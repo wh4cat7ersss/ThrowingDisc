@@ -2,18 +2,18 @@ package dev.whersss.throwingdisc.item
 
 import com.google.common.collect.HashMultimap
 import dev.whersss.throwingdisc.ThrowingDiscPlugin
+import dev.whersss.throwingdisc.locale.Lang
 import dev.whersss.throwingdisc.model.DiscTier
-import net.kyori.adventure.text.Component
 import org.bukkit.NamespacedKey
 import org.bukkit.attribute.Attribute
 import org.bukkit.attribute.AttributeModifier
+import org.bukkit.configuration.file.YamlConfiguration
 import org.bukkit.enchantments.Enchantment
 import org.bukkit.inventory.EquipmentSlotGroup
 import org.bukkit.inventory.ItemStack
 import org.bukkit.inventory.meta.Damageable
 import org.bukkit.inventory.meta.Repairable
 import org.bukkit.persistence.PersistentDataType
-import org.bukkit.tag.DamageTypeTags
 import java.util.concurrent.ThreadLocalRandom
 
 class DiscItemManager(private val plugin: ThrowingDiscPlugin) {
@@ -23,17 +23,19 @@ class DiscItemManager(private val plugin: ThrowingDiscPlugin) {
     private val baseAttackDamageKey = NamespacedKey.minecraft("base_attack_damage")
     private val baseAttackSpeedKey = NamespacedKey.minecraft("base_attack_speed")
 
-    fun createDisc(tier: DiscTier): ItemStack {
+    fun createDisc(tier: DiscTier, lang: Lang = plugin.localeManager.defaultServerLang()): ItemStack {
         val stats = tier.loadStats(plugin.config)
         val stack = ItemStack(tier.hoeMaterial, 1)
-        applyDiscMeta(stack, tier, stats, preserveDamageAndEnchants = false)
+        applyDiscMeta(stack, tier, stats, lang, preserveDamageAndEnchants = false)
         return stack
     }
 
+    @Suppress("DEPRECATION")
     fun applyDiscMeta(
         stack: ItemStack,
         tier: DiscTier,
         stats: DiscTier.Stats = tier.loadStats(plugin.config),
+        lang: Lang = plugin.localeManager.defaultServerLang(),
         preserveDamageAndEnchants: Boolean = true
     ) {
         val meta = stack.itemMeta ?: return
@@ -44,11 +46,11 @@ class DiscItemManager(private val plugin: ThrowingDiscPlugin) {
         meta.setCustomModelDataComponent(cmdComponent)
 
         meta.persistentDataContainer.set(tierKey, PersistentDataType.STRING, tier.id)
-        meta.itemName(Component.text(stats.displayName))
+        meta.setItemName(stats.displayName(lang))
         meta.setRarity(tier.rarity)
 
         if (tier.fireResistant) {
-            meta.damageResistant = DamageTypeTags.IS_FIRE
+            meta.isFireResistant = true
         }
 
         if (meta is Damageable) {
@@ -130,13 +132,18 @@ class DiscItemManager(private val plugin: ThrowingDiscPlugin) {
         return false
     }
 
-    fun upgradeDisc(baseStack: ItemStack, targetTier: DiscTier): ItemStack {
-        val result = createDisc(targetTier)
+    @Suppress("DEPRECATION")
+    fun upgradeDisc(
+        baseStack: ItemStack,
+        targetTier: DiscTier,
+        lang: Lang = plugin.localeManager.defaultServerLang()
+    ): ItemStack {
+        val result = createDisc(targetTier, lang)
         val baseMeta = baseStack.itemMeta ?: return result
         val resultMeta = result.itemMeta ?: return result
 
-        if (baseMeta.hasCustomName()) {
-            resultMeta.customName(baseMeta.customName())
+        if (baseMeta.hasDisplayName()) {
+            resultMeta.setDisplayName(baseMeta.displayName)
         }
 
         for ((enchant, level) in baseMeta.enchants) {
@@ -154,5 +161,19 @@ class DiscItemManager(private val plugin: ThrowingDiscPlugin) {
 
         result.itemMeta = resultMeta
         return result
+    }
+
+    fun serializeItem(stack: ItemStack): String {
+        val yaml = YamlConfiguration()
+        yaml.set("i", stack)
+        return yaml.saveToString()
+    }
+
+    fun deserializeItem(data: String): ItemStack? {
+        val yaml = YamlConfiguration()
+        return runCatching {
+            yaml.loadFromString(data)
+            yaml.getItemStack("i")
+        }.getOrNull()
     }
 }
