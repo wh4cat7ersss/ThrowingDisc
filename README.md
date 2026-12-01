@@ -22,7 +22,7 @@ Open-source плагин на метательные диски для серв�
 
 | Версия Minecraft | Модуль плагина | Ресурспак | Java | `pack_format` | SHA‑1 ресурспака |
 | --- | --- | --- | --- | --- | --- |
-| **26.3** | `paper/paper-26.3` | `ThrowingDisc-RP-26.3.zip` | 25 | `97` | `ed0958cf649c32d628d13f628d8746c290def8e` |
+| **26.3** | `paper/paper-26.3` | `ThrowingDisc-RP-26.3.zip` | 25 | `97` | `ed0958cf649c32d628d13f4528d8746c290def8e` |
 | **26.2** | `paper/paper-26.2` | `ThrowingDisc-RP-26.2.zip` | 25 | `88` | `56e9ed2a9234645b2d7adc689a2aae4c794acb26` |
 | **26.1** | `paper/paper-26.1` | `ThrowingDisc-RP-26.1.zip` | 25 | `84` | `777465ba2832fdb8d8154a0c135f669d8133a7c1` |
 | **1.21.11** | `paper/paper-1.21.11` | `ThrowingDisc-RP-1.21.11.zip` | 21 | `75` | `c8c7ae2ae5443a64fa9737101812bb1d45516c3b` |
