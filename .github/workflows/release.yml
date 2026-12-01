@@ -1,0 +1,47 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v1.0.0-*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Extract Minecraft version
+        id: ver
+        run: |
+          MC_VER="${GITHUB_REF_NAME#v1.0.0-}"
+          echo "mc=$MC_VER" >> "$GITHUB_OUTPUT"
+
+      - name: Set up JDK 21 and JDK 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: |
+            21
+            25
+
+      - name: Build target Paper module and Resource Pack
+        run: |
+          MC="${{ steps.ver.outputs.mc }}"
+          chmod +x gradlew
+          ./gradlew ":paper:paper-${MC}:shadowJar" --no-daemon -Porg.gradle.java.installations.auto-detect=true
+          mkdir -p release-out
+          cp "paper/paper-${MC}/build/libs/ThrowingDisc-1.0.0-${MC}.jar" release-out/
+          (cd "resourcepacks/rp-${MC}" && zip -r "../../release-out/ThrowingDisc-RP-${MC}.zip" .)
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: "ThrowingDisc ${{ steps.ver.outputs.mc }}"
+          body: "Плагин ThrowingDisc и ресурспак для Paper ${{ steps.ver.outputs.mc }}"
+          files: |
+            release-out/ThrowingDisc-1.0.0-${{ steps.ver.outputs.mc }}.jar
+            release-out/ThrowingDisc-RP-${{ steps.ver.outputs.mc }}.zip
